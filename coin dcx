@@ -1,0 +1,226 @@
+# ===== Module 1: Enter Crypto Data & Sorting =====
+def get_crypto_data():
+    cryptos = []
+    n = int(input("How many cryptocurrencies do you want to enter? "))
+    for i in range(n):
+        print(f"\nEnter details for cryptocurrency #{i+1}:")
+        name = input("  Name: ")
+        symbol = input("  Symbol: ")
+        purpose = input("  Purpose: ")
+        price = float(input("  Price (USD): "))
+        volume = float(input("  24h Volume (USD): "))
+        market_cap = float(input("  Market Cap (USD): "))
+        crypto = {
+            "name": name,
+            "symbol": symbol,
+            "purpose": purpose,
+            "price": price,
+            "volume": volume,
+            "market_cap": market_cap,
+        }
+        cryptos.append(crypto)
+    return cryptos
+
+def sort_cryptos_by_field(data, field, reverse=True):
+    return sorted(data, key=lambda x: x[field], reverse=reverse)
+
+def display_cryptos(data):
+    print(f"{'Name':<12}{'Symbol':<8}{'Purpose':<20}{'Price':>12}{'Volume':>15}{'Market Cap':>20}")
+    print("-" * 90)
+    for c in data:
+        print(f"{c['name']:<12}{c['symbol']:<8}{c['purpose']:<20}${c['price']:>10,.2f}{c['volume']:>15,.0f}${c['market_cap']:>19,.0f}")
+    print()
+
+# ===== Module 2: Search & Filter =====
+def build_crypto_lookup(cryptos):
+    lookup = {}
+    for c in cryptos:
+        lookup[c["name"].lower()] = c
+        lookup[c["symbol"].lower()] = c
+    return lookup
+
+def filter_by_purpose(cryptos, purpose):
+    return [c for c in cryptos if c["purpose"].lower() == purpose.lower()]
+
+def search_crypto(crypto_lookup, query):
+    return crypto_lookup.get(query.lower())
+
+# ===== Module 3: Order Book =====
+class OrderBook:
+    def __init__(self):
+        self.buy_orders = []
+        self.sell_orders = []
+
+    def add_buy_order(self, price, quantity):
+        quantity = self.match_orders(price, quantity, is_buy=True)
+        if quantity > 0:
+            self.buy_orders.append({'price': price, 'quantity': quantity})
+            self.buy_orders.sort(key=lambda x: x['price'], reverse=True)
+
+    def add_sell_order(self, price, quantity):
+        quantity = self.match_orders(price, quantity, is_buy=False)
+        if quantity > 0:
+            self.sell_orders.append({'price': price, 'quantity': quantity})
+            self.sell_orders.sort(key=lambda x: x['price'])
+
+    def match_orders(self, price, quantity, is_buy):
+        if is_buy:
+            index = 0
+            while quantity > 0 and index < len(self.sell_orders):
+                sell_order = self.sell_orders[index]
+                if sell_order['price'] <= price:
+                    traded_qty = min(quantity, sell_order['quantity'])
+                    print(f"Trade executed: Buy {traded_qty} @ {sell_order['price']}")
+                    sell_order['quantity'] -= traded_qty
+                    quantity -= traded_qty
+                    if sell_order['quantity'] == 0:
+                        self.sell_orders.pop(index)
+                    else:
+                        index += 1
+                else:
+                    break
+        else:
+            index = 0
+            while quantity > 0 and index < len(self.buy_orders):
+                buy_order = self.buy_orders[index]
+                if buy_order['price'] >= price:
+                    traded_qty = min(quantity, buy_order['quantity'])
+                    print(f"Trade executed: Sell {traded_qty} @ {buy_order['price']}")
+                    buy_order['quantity'] -= traded_qty
+                    quantity -= traded_qty
+                    if buy_order['quantity'] == 0:
+                        self.buy_orders.pop(index)
+                    else:
+                        index += 1
+                else:
+                    break
+        return quantity
+
+    def display_order_book(self):
+        print("\nCurrent Order Book:")
+        print("Buy Orders (Desc):", self.buy_orders)
+        print("Sell Orders (Asc):", self.sell_orders)
+
+# ===== Module 4: Portfolio Tracker =====
+class PortfolioTracker:
+    def __init__(self):
+        self.holdings = {}
+
+    def add_holding(self, symbol, quantity, price):
+        if symbol in self.holdings:
+            self.holdings[symbol]['quantity'] += quantity
+            self.holdings[symbol]['price'] = price
+        else:
+            self.holdings[symbol] = {"quantity": quantity, "price": price}
+        print(f"Added/Updated holding: {symbol}")
+
+    def update_price(self, symbol, new_price):
+        if symbol in self.holdings:
+            self.holdings[symbol]['price'] = new_price
+        else:
+            print(f"{symbol} not found.")
+
+    def display_portfolio(self):
+        print("\nPortfolio Holdings:")
+        total = 0
+        for symbol, data in self.holdings.items():
+            value = data['quantity'] * data['price']
+            print(f"{symbol}: {data['quantity']} @ ${data['price']} => ${value:.2f}")
+            total += value
+        print(f"Total Portfolio Value: ${total:.2f}")
+
+# ===== Module 5: Price Trend Analysis =====
+class PriceTrendAnalysis:
+    def __init__(self, window_size):
+        self.window_size = window_size
+        self.prices = []
+        self.window_sum = 0.0
+
+    def add_price(self, price):
+        self.prices.append(price)
+        self.window_sum += price
+        if len(self.prices) > self.window_size:
+            self.window_sum -= self.prices.pop(0)
+        if len(self.prices) == self.window_size:
+            return self.window_sum / self.window_size
+        return None
+
+# ===== Main Menu =====
+def main():
+    cryptos = []
+    crypto_lookup = {}
+    order_book = OrderBook()
+    portfolio = PortfolioTracker()
+    trend_analyzer = None
+
+    while True:
+        print("\n=== COIN DCX APPLICATION MENU ===")
+        print("1. Enter cryptocurrency list & sort")
+        print("2. Search / Filter cryptocurrencies")
+        print("3. Manage Order Book")
+        print("4. Manage Portfolio")
+        print("5. Price Trend Analysis")
+        print("0. Exit")
+        choice = input("Enter your choice: ")
+
+        if choice == "1":
+            cryptos = get_crypto_data()
+            crypto_lookup = build_crypto_lookup(cryptos)
+            display_cryptos(sort_cryptos_by_field(cryptos, "purpose", reverse=False))
+            display_cryptos(sort_cryptos_by_field(cryptos, "price", reverse=True))
+
+        elif choice == "2":
+            if not cryptos:
+                print("No data. Please enter cryptocurrencies first.")
+                continue
+            sub_choice = input("Enter 'search' or 'filter': ").lower()
+            if sub_choice == "search":
+                query = input("Enter crypto name or symbol: ")
+                result = search_crypto(crypto_lookup, query)
+                if result:
+                    display_cryptos([result])
+                else:
+                    print("Not found.")
+            elif sub_choice == "filter":
+                purpose = input("Enter purpose to filter: ")
+                filtered = filter_by_purpose(cryptos, purpose)
+                display_cryptos(filtered)
+        elif choice == "3":
+            action = input("Enter 'buy' or 'sell': ").lower()
+            price = float(input("Price: "))
+            qty = float(input("Quantity: "))
+            if action == "buy":
+                order_book.add_buy_order(price, qty)
+            else:
+                order_book.add_sell_order(price, qty)
+            order_book.display_order_book()
+        elif choice == "4":
+            action = input("Enter 'add' or 'update': ").lower()
+            symbol = input("Symbol: ")
+            if action == "add":
+                qty = float(input("Quantity: "))
+                price = float(input("Price: "))
+                portfolio.add_holding(symbol, qty, price)
+            elif action == "update":
+                price = float(input("New Price: "))
+                portfolio.update_price(symbol, price)
+            portfolio.display_portfolio()
+        elif choice == "5":
+            if not trend_analyzer:
+                window = int(input("Enter moving average window size: "))
+                trend_analyzer = PriceTrendAnalysis(window)
+            price = float(input("Enter new price: "))
+            ma = trend_analyzer.add_price(price)
+            if ma:
+                print(f"Moving Average: {ma:.2f}")
+            else:
+                print("Not enough data yet.")
+
+        elif choice == "0":
+            print("Exiting program...")
+            break
+        else:
+            print("Invalid option.")
+
+if __name__ == "__main__":
+    main()
